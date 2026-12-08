@@ -10,7 +10,7 @@ import { auth } from "./firebase";
 import "./App.css";
 
 interface LoginViewProps {
-  onLogin?: (email: string, password: string, role: string) => void;
+  onLogin?: (userId: string, role: string) => void;
   onBack?: () => void;
 }
 
@@ -57,7 +57,7 @@ function LoginView({ onLogin, onBack }: LoginViewProps) {
         setMessage("Account created successfully!");
 
         if (onLogin) {
-          onLogin(user.email || email, password, "Student");
+          onLogin(user.uid, "Student");
         }
       } else {
         const user = await loginUser(
@@ -66,7 +66,7 @@ function LoginView({ onLogin, onBack }: LoginViewProps) {
         );
 
         if (onLogin) {
-          onLogin(user.email || email, password, "Student");
+          onLogin(user.uid, "Student");
         }
       }
     } catch (error: unknown) {

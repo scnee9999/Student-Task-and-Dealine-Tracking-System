@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import type { CSSProperties, FormEvent, MouseEvent } from "react";
 import "./App.css";
@@ -55,6 +56,7 @@ function App() {
   // LOGIN STATES
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userRole, setUserRole] = useState("Student");
+  const [userId, setUserId] = useState("");
 
   // LANDING PAGE -> LOGIN PAGE
   const [showLogin, setShowLogin] = useState(false);
@@ -185,7 +187,8 @@ function App() {
     return (
       <LoginView
         onBack={() => setShowLogin(false)}
-        onLogin={(_email, _password, role) => {
+        onLogin={(uid, role) => {
+          setUserId(uid);
           setUserRole(role);
           setIsLoggedIn(true);
         }}
@@ -263,7 +266,13 @@ function App() {
 
           <button
             type="button"
-            onClick={() => setIsLoggedIn(false)}
+            onClick={() => {
+              setIsLoggedIn(false);
+              setUserId("");
+              setUserRole("Student");
+              setShowLogin(false);
+              setCurrentPage("dashboard");
+            }}
             style={{
               marginTop: "10px",
               padding: "8px 15px",
@@ -513,7 +522,9 @@ function App() {
         {currentPage === "calendar" && <CalendarView tasks={tasks} />}
 
         {/* SUBJECTS PAGE */}
-        {currentPage === "subjects" && <SubjectsView tasks={tasks} />}
+        {currentPage === "subjects" && (
+          <SubjectsView tasks={tasks} userId={userId} />
+        )}
 
         {/* PROGRESS PAGE */}
         {currentPage === "progress" && <ReportsView tasks={tasks} />}
