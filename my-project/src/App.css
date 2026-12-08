@@ -1894,3 +1894,36 @@ html {
 .login-back:hover {
     text-decoration: underline;
 }
+
+
+/* AUTHENTICATION BUTTONS */
+
+.auth-switch,
+.forgot-password {
+  background: none;
+  border: none;
+  color: #4f46e5;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.auth-switch:hover,
+.forgot-password:hover {
+  text-decoration: underline;
+}
+
+.forgot-password {
+  font-size: 13px;
+}
+
+.login-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.login-message {
+  color: #dc2626;
+  font-size: 13px;
+  margin: 10px 0;
+}

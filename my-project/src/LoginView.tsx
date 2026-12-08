@@ -1,5 +1,12 @@
+
 import { useState } from "react";
 import type { FormEvent } from "react";
+import {
+  loginUser,
+  registerUser
+} from "./services/authService";
+import { sendPasswordResetEmail } from "firebase/auth";
+import { auth } from "./firebase";
 import "./App.css";
 
 interface LoginViewProps {
@@ -7,71 +14,118 @@ interface LoginViewProps {
   onBack?: () => void;
 }
 
-// DEMO ACCOUNTS (palitan mo kung gusto mo ng ibang username/password)
-const DEMO_ACCOUNTS = [
-  {
-    email: "student@taskmate.com",
-    username: "student",
-    password: "student123",
-    role: "Student",
-  },
-  {
-    email: "teacher@taskmate.com",
-    username: "teacher",
-    password: "teacher123",
-    role: "Teacher",
-  },
-];
-
 function LoginView({ onLogin, onBack }: LoginViewProps) {
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("Student");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
-  // NORMAL LOGIN (username/email + password)
-  const handleLogin = (e: FormEvent<HTMLFormElement>) => {
+  // LOGIN AND REGISTRATION
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setMessage("");
 
     if (!email.trim() || !password.trim()) {
-      setMessage("Please enter your username and password.");
+      setMessage("Please complete all required fields.");
       return;
     }
 
-    const typed = email.trim().toLowerCase();
-
-    const account = DEMO_ACCOUNTS.find(
-      (a) =>
-        (a.email === typed || a.username === typed) &&
-        a.password === password
-    );
-
-    if (!account) {
-      setMessage("Incorrect username or password.");
+    if (isRegistering && !name.trim()) {
+      setMessage("Please enter your full name.");
       return;
     }
 
-    setMessage("");
-    setRole(account.role);
+    if (password.length < 6) {
+      setMessage("Password must be at least 6 characters.");
+      return;
+    }
 
-    if (onLogin) {
-      onLogin(account.email, account.password, account.role);
+    try {
+      setLoading(true);
+
+      if (isRegistering) {
+        const user = await registerUser(
+          name.trim(),
+          email.trim(),
+          password
+        );
+
+        setMessage("Account created successfully!");
+
+        if (onLogin) {
+          onLogin(user.email || email, password, "Student");
+        }
+      } else {
+        const user = await loginUser(
+          email.trim(),
+          password
+        );
+
+        if (onLogin) {
+          onLogin(user.email || email, password, "Student");
+        }
+      }
+    } catch (error: unknown) {
+      const firebaseError = error as { code?: string };
+
+      switch (firebaseError.code) {
+        case "auth/email-already-in-use":
+          setMessage("This email is already registered.");
+          break;
+
+        case "auth/invalid-email":
+          setMessage("Please enter a valid email address.");
+          break;
+
+        case "auth/invalid-credential":
+        case "auth/user-not-found":
+        case "auth/wrong-password":
+          setMessage("Incorrect email or password.");
+          break;
+
+        case "auth/weak-password":
+          setMessage("Please use a stronger password.");
+          break;
+
+        case "permission-denied":
+          setMessage("Database permission denied. Check Firestore rules.");
+          break;
+
+        case "auth/network-request-failed":
+          setMessage("Network error. Please check your internet connection.");
+          break;
+
+        default:
+          setMessage(
+            isRegistering
+              ? "Registration failed. Please try again."
+              : "Login failed. Please try again."
+          );
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
-  // QUICK LOGIN (Login as Student / Login as Teacher buttons)
-  const quickLogin = (selectedRole: string) => {
-    const account = DEMO_ACCOUNTS.find((a) => a.role === selectedRole);
+  // FORGOT PASSWORD
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      setMessage("Please enter your email address first.");
+      return;
+    }
 
-    if (!account) return;
-
-    setRole(selectedRole);
-    setMessage("");
-
-    if (onLogin) {
-      onLogin(account.email, account.password, account.role);
+    try {
+      setLoading(true);
+      await sendPasswordResetEmail(auth, email.trim());
+      setMessage("Password reset link sent. Please check your email.");
+    } catch {
+      setMessage("Unable to send reset email. Please check your email address.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -102,8 +156,8 @@ function LoginView({ onLogin, onBack }: LoginViewProps) {
 
             <p>
               A simple and efficient platform for students
-              and teachers to manage tasks, track progress,
-              and stay on top of deadlines.
+              to manage tasks, track progress, and stay
+              on top of deadlines.
             </p>
           </div>
 
@@ -120,31 +174,56 @@ function LoginView({ onLogin, onBack }: LoginViewProps) {
         <div className="login-form-section">
 
           {onBack && (
-            <button type="button" className="login-back" onClick={onBack}>
+            <button
+              type="button"
+              className="login-back"
+              onClick={onBack}
+            >
               ← Back to Home
             </button>
           )}
 
-          <h1>Welcome Back!</h1>
+          <h1>
+            {isRegistering ? "Create Account" : "Welcome Back!"}
+          </h1>
 
           <p className="login-subtitle">
-            Log in to your TaskMate account
+            {isRegistering
+              ? "Register your TaskMate student account"
+              : "Log in to your TaskMate account"}
           </p>
 
-          <form onSubmit={handleLogin}>
+          <form onSubmit={handleSubmit}>
 
+            {/* FULL NAME - REGISTRATION ONLY */}
+            {isRegistering && (
+              <div className="login-input-wrapper">
+                <span className="input-icon">👤</span>
+
+                <input
+                  type="text"
+                  placeholder="Full Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+
+            {/* EMAIL */}
             <div className="login-input-wrapper">
-              <span className="input-icon">👤</span>
+              <span className="input-icon">✉️</span>
 
               <input
-                type="text"
-                placeholder="Username or Email"
+                type="email"
+                placeholder="Email Address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
 
+            {/* PASSWORD */}
             <div className="login-input-wrapper">
               <span className="input-icon">🔒</span>
 
@@ -153,6 +232,7 @@ function LoginView({ onLogin, onBack }: LoginViewProps) {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                minLength={6}
                 required
               />
 
@@ -166,58 +246,70 @@ function LoginView({ onLogin, onBack }: LoginViewProps) {
               </button>
             </div>
 
-            <div className="login-options">
+            {/* LOGIN OPTIONS */}
+            {!isRegistering && (
+              <div className="login-options">
 
-              <label>
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                />
-                Remember Me
-              </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                  />
+                  Remember Me
+                </label>
 
-              <a href="#forgot-password">
-                Forgot Password?
-              </a>
+                <button
+                  type="button"
+                  className="forgot-password"
+                  onClick={handleForgotPassword}
+                  disabled={loading}
+                >
+                  Forgot Password?
+                </button>
 
-            </div>
-
-            {message && (
-              <p className="login-message">{message}</p>
+              </div>
             )}
 
-            <button type="submit" className="login-button">
-              <span>⇥</span> Login
+            {/* MESSAGE */}
+            {message && (
+              <p className="login-message" role="status">
+                {message}
+              </p>
+            )}
+
+            {/* SUBMIT */}
+            <button
+              type="submit"
+              className="login-button"
+              disabled={loading}
+            >
+              {loading
+                ? "Please wait..."
+                : isRegistering
+                  ? "Create Account"
+                  : "⇥ Login"}
             </button>
 
           </form>
 
-          <div className="login-divider">
-            <span></span>
-            <p>or</p>
-            <span></span>
+          {/* SWITCH LOGIN / REGISTER */}
+          <div className="login-footer">
+            {isRegistering
+              ? "Already have an account? "
+              : "Don't have an account? "}
+
+            <button
+              type="button"
+              className="auth-switch"
+              onClick={() => {
+                setIsRegistering(!isRegistering);
+                setMessage("");
+              }}
+            >
+              {isRegistering ? "Login" : "Register"}
+            </button>
           </div>
-
-          <button
-            className={`role-button ${role === "Student" ? "selected-role" : ""}`}
-            onClick={() => quickLogin("Student")}
-            type="button"
-          >
-            🎓 Login as Student
-          </button>
-
-          <button
-            className={`role-button ${role === "Teacher" ? "selected-role" : ""}`}
-            onClick={() => quickLogin("Teacher")}
-            type="button"
-          >
-            👥 Login as Teacher
-          </button>
-
-          <p className="login-footer">
-            Don't have an account? Contact your school admin.
-          </p>
 
         </div>
       </div>
